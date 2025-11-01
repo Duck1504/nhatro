@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "776575845939",
+    "project_id": "nhatro-d041e",
+    "storage_bucket": "nhatro-d041e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:776575845939:android:fb3b4b91bc8e9eb6c04546",
+        "android_client_info": {
+          "package_name": "com.example.nhatro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD7kaqm31VNQkNRKYJ8Sxs611UMjZtJpuA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
