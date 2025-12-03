@@ -6,6 +6,8 @@ import 'profile_page.dart';
 import '../model/post_model.dart'; // Import PostModel
 import 'post_detail_page.dart'; // Import trang chi tiết
 import 'package:intl/intl.dart'; // Để định dạng tiền tệ
+import 'contract_page.dart';
+import 'contract_list_page.dart';
 
 // Lớp HomePage mới này sẽ là Dashboard chính
 class HomePage extends StatefulWidget {
@@ -32,6 +34,7 @@ class _HomePageState extends State<HomePage> {
     const HomeContent(), // Trang chủ thực sự (index 0)
     AddPostPage(onPostSuccess: _onPostSuccess), // Đăng bài (index 1) - ĐÃ TRUYỀN CALLBACK
     const ProfilePage(), // Hồ sơ (index 2)
+    const ContractListPage(),
   ];
 
   void _onItemTapped(int index) {
@@ -67,6 +70,10 @@ class _HomePageState extends State<HomePage> {
             icon: Icon(Icons.person),
             label: 'Hồ sơ',
           ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.description),
+            label: 'Hợp đồng',
+          ),
         ],
       ),
     );
@@ -82,9 +89,9 @@ class HomeContent extends StatefulWidget {
 }
 
 class _HomeContentState extends State<HomeContent> {
-  // Tham chiếu đến bộ sưu tập 'posts'
+
   final Stream<QuerySnapshot> _postsStream = FirebaseFirestore.instance
-      .collection('posts')
+      .collection('posts').where('isRented', isEqualTo: false)
       .orderBy('timestamp', descending: true) // Sắp xếp theo thời gian mới nhất
       .snapshots();
 
