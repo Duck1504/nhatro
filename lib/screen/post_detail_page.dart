@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../model/post_model.dart';
-import 'package:intl/intl.dart'; // Để định dạng tiền tệ
-import 'contract_page.dart';
+import 'package:intl/intl.dart';
+
+import '../contract/contract_pdf_entry_page.dart'; // <<< THÊM DÒNG IMPORT MỚI
+
 // Trang chi tiết hiển thị toàn bộ nội dung bài đăng
 class PostDetailPage extends StatefulWidget {
   final PostModel post;
@@ -24,7 +26,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     return '${formatter.format(amount)} VND';
   }
 
-  // Hàm gọi điện thoại (Sử dụng URL Launcher) - Được dùng cho nút 'Thuê Phòng'
+  // Hàm gọi điện thoại (Sử dụng URL Launcher)
   void _callOwner(String phoneNumber) async {
     final Uri phoneUri = Uri(scheme: 'tel', path: phoneNumber);
     if (await canLaunchUrl(phoneUri)) {
@@ -42,13 +44,17 @@ class _PostDetailPageState extends State<PostDetailPage> {
       const SnackBar(content: Text('Chức năng nhắn tin đang được phát triển.')),
     );
   }
+
+  // SỬA ĐỔI QUAN TRỌNG: Điều hướng đến ContractPdfEntryPage
   void _navigateToContractPage() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => ContractPage(post: widget.post),
+        // Gọi trang nhập liệu hợp đồng với post data
+        builder: (context) => ContractDataEntryPage(post: widget.post),
       ),
     );
   }
+
   // Widget hiển thị chi tiết giá/tiện ích
   Widget _buildPriceRow(String label, double price, String status, {String unit = ''}) {
     String valueText;
@@ -165,7 +171,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
   @override
   Widget build(BuildContext context) {
     // Giả định số điện thoại của chủ cho thuê là 0901234567 (cần lấy từ Firestore theo authorId)
-    // Trong ứng dụng thực tế, bạn cần Fetch số điện thoại từ Firestore dựa trên widget.post.authorId
     const String dummyPhoneNumber = '0901234567';
 
     return Scaffold(
@@ -182,7 +187,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Hình ảnh (SỬ DỤNG CAROUSEL MỚI)
+                // 1. Hình ảnh
                 _buildImageCarousel(context),
 
                 Padding(
@@ -213,7 +218,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       const Text('Chi phí & Tiện ích', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.indigo)),
                       const SizedBox(height: 10),
 
-                      // Tiền nhà (Đã hiển thị ở trên, có thể lặp lại ở đây nếu muốn)
+                      // Tiền nhà
                       _buildPriceRow('1. Giá Thuê (Tháng)', widget.post.rentPrice, 'priced'),
                       // Đã cập nhật để hiển thị đơn vị VND/kWh và VND/người/m³
                       _buildPriceRow('2. Tiền Điện', widget.post.electricityPrice, 'priced', unit: 'kWh'),
