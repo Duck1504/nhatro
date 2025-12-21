@@ -240,7 +240,7 @@ class _AddPostPageState extends State<AddPostPage> {
         'garbagePrice': garbagePrice,
         'wifiStatus': _wifiStatus,
         'wifiPrice': wifiPrice,
-
+        'isRented': false,
         'authorId': user.uid, // ID người dùng hiện tại
         'timestamp': FieldValue.serverTimestamp(), // Dấu thời gian
       });

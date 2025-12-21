@@ -4,8 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../model/post_model.dart';
 import 'post_detail_page.dart';
-// THÊM IMPORT TRANG ĐĂNG NHẬP/AUTH GATE
-// Đảm bảo đường dẫn này đúng với tệp AuthGate của bạn
+
 import '../auth/auth_gate.dart';
 
 // Trang Hồ Sơ (Profile) - Nơi người dùng quản lý tài khoản và bài đăng của mình
