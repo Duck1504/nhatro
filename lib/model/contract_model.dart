@@ -6,12 +6,16 @@ class ContractModel {
   final String location;
   final double rentPrice;
   final DateTime signedDate;
-  final String pdfPath; // Lưu trữ đường dẫn cũ (tạm thời để không thay đổi cấu trúc)
+  final String pdfPath;
 
   // CÁC TRƯỜNG MỚI ĐÃ THÊM:
   final String? tenantId;
   final String? landlordId;
-  final String pdfContentBase64; // Nội dung PDF dưới dạng chuỗi Base64
+  final String pdfContentBase64;
+  
+  // TRƯỜNG TRẠNG THÁI MỚI: 
+  // 'active' (đang hiệu lực), 'pending_cancellation' (chờ chủ nhà duyệt), 'cancelled' (đã hủy)
+  final String status; 
 
   ContractModel({
     required this.id,
@@ -20,9 +24,10 @@ class ContractModel {
     required this.rentPrice,
     required this.signedDate,
     required this.pdfPath,
-    this.tenantId, // Thêm vào constructor
-    this.landlordId, // Thêm vào constructor
-    required this.pdfContentBase64, // Thêm vào constructor
+    this.tenantId,
+    this.landlordId,
+    required this.pdfContentBase64,
+    required this.status, // Thêm vào constructor
   });
 
   // Chuyển từ DocumentSnapshot của Firestore sang ContractModel
@@ -39,7 +44,10 @@ class ContractModel {
       // ĐỌC CÁC TRƯỜNG MỚI:
       tenantId: data['tenantId'],
       landlordId: data['landlordId'],
-      pdfContentBase64: data['pdfContentBase64'] ?? '', // Xử lý trường mới
+      pdfContentBase64: data['pdfContentBase64'] ?? '',
+      
+      // Đọc trạng thái, mặc định là 'active' nếu trên server chưa có
+      status: data['status'] ?? 'active', 
     );
   }
 
@@ -56,6 +64,7 @@ class ContractModel {
       'tenantId': tenantId,
       'landlordId': landlordId,
       'pdfContentBase64': pdfContentBase64,
+      'status': status, // Lưu trạng thái
 
       'createdAt': FieldValue.serverTimestamp(),
     };

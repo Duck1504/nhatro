@@ -75,6 +75,7 @@ class ContractPdfGenerator {
       tenantId: userId, // ID Người thuê
       landlordId: landlordId, // ID Người cho thuê
       pdfContentBase64: pdfBase64Content, // Nội dung Base64
+      status: 'active'
     );
 
     try {

@@ -15,11 +15,8 @@ class ViewPdfPage extends StatefulWidget {
   });
 
   @override
-  // Đổi tên state class
   State<ViewPdfPage> createState() => _ViewPdfPageState();
 }
-
-// Đổi tên state class
 class _ViewPdfPageState extends State<ViewPdfPage> {
   PdfController? _pdfController;
   bool _isLoading = true;
