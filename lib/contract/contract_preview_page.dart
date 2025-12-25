@@ -3,9 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:signature/signature.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // <--- Thêm Import Firestore
-// import 'package:open_filex/open_filex.dart'; // <<< Bỏ comment nếu không muốn mở file
-
+import 'package:cloud_firestore/cloud_firestore.dart'; 
 import '../model/post_model.dart';
 import 'contract_pdf_generator.dart';
 

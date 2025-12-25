@@ -17,6 +17,7 @@
         "image_picker",
         "intl",
         "open_filex",
+        "panorama_viewer",
         "path_provider",
         "pdf",
         "pdfx",
@@ -53,6 +54,15 @@
         "stream_channel",
         "test_api",
         "vector_math"
+      ]
+    },
+    {
+      "name": "panorama_viewer",
+      "version": "2.0.7",
+      "dependencies": [
+        "dchs_motion_sensors",
+        "flutter",
+        "flutter_cube"
       ]
     },
     {
@@ -334,6 +344,23 @@
         "stream_channel",
         "string_scanner",
         "term_glyph"
+      ]
+    },
+    {
+      "name": "dchs_motion_sensors",
+      "version": "2.0.1",
+      "dependencies": [
+        "flutter",
+        "vector_math"
+      ]
+    },
+    {
+      "name": "flutter_cube",
+      "version": "0.1.1",
+      "dependencies": [
+        "flutter",
+        "path",
+        "vector_math"
       ]
     },
     {

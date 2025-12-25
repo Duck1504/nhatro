@@ -98,6 +98,12 @@
       "languageVersion": "3.1"
     },
     {
+      "name": "dchs_motion_sensors",
+      "rootUri": "file:///C:/Users/nhana/AppData/Local/Pub/Cache/hosted/pub.dev/dchs_motion_sensors-2.0.1",
+      "packageUri": "lib/",
+      "languageVersion": "3.5"
+    },
+    {
       "name": "extension",
       "rootUri": "file:///C:/Users/nhana/AppData/Local/Pub/Cache/hosted/pub.dev/extension-0.6.0",
       "packageUri": "lib/",
@@ -204,6 +210,12 @@
       "rootUri": "file:///D:/src/flutter/packages/flutter",
       "packageUri": "lib/",
       "languageVersion": "3.8"
+    },
+    {
+      "name": "flutter_cube",
+      "rootUri": "file:///C:/Users/nhana/AppData/Local/Pub/Cache/hosted/pub.dev/flutter_cube-0.1.1",
+      "packageUri": "lib/",
+      "languageVersion": "2.12"
     },
     {
       "name": "flutter_lints",
@@ -360,6 +372,12 @@
       "rootUri": "file:///C:/Users/nhana/AppData/Local/Pub/Cache/hosted/pub.dev/open_filex-4.7.0",
       "packageUri": "lib/",
       "languageVersion": "2.17"
+    },
+    {
+      "name": "panorama_viewer",
+      "rootUri": "file:///C:/Users/nhana/AppData/Local/Pub/Cache/hosted/pub.dev/panorama_viewer-2.0.7",
+      "packageUri": "lib/",
+      "languageVersion": "3.5"
     },
     {
       "name": "path",

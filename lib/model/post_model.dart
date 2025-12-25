@@ -17,7 +17,7 @@ class PostModel {
   final String wifiStatus;
   final double wifiPrice;
   final Timestamp timestamp;
-
+  final String? image360Url;
   PostModel({
     required this.id,
     required this.title,
@@ -35,6 +35,7 @@ class PostModel {
     required this.wifiStatus,
     required this.wifiPrice,
     required this.timestamp,
+    this.image360Url,
   });
 
   // Factory constructor để tạo PostModel từ DocumentSnapshot của Firestore
@@ -62,6 +63,7 @@ class PostModel {
       wifiStatus: data['wifiStatus'] ?? 'priced',
       wifiPrice: (data['wifiPrice'] ?? 0.0).toDouble(),
       timestamp: data['timestamp'] ?? Timestamp.now(),
+      image360Url: data['image360Url'],
     );
   }
 }
