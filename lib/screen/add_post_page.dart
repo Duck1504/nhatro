@@ -2,31 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
-// Thư viện mới để xử lý ảnh và giao tiếp HTTP
 import 'dart:io';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-// Thư viện mới cho định dạng tiền tệ
 import 'package:intl/intl.dart';
 
-// ĐIỀN THÔNG TIN CLOUDINARY CỦA BẠN VÀO ĐÂY
-// ------------------------------------------------
 const String CLOUDINARY_CLOUD_NAME = 'dduckur5o';
 const String CLOUDINARY_UPLOAD_PRESET = 'nhatro_upload';
-// ------------------------------------------------
 
-// Định nghĩa kiểu cho callback (Nếu chưa có trong AddPostPage)
 typedef PostSuccessCallback = void Function();
 
-// Định dạng tiền tệ VND (sử dụng dấu phẩy làm dấu phân cách hàng nghìn)
 final currencyFormatter = NumberFormat.currency(
   locale: 'vi_VN',
-  symbol: '', // Không hiển thị ký hiệu tiền tệ (VND)
-  decimalDigits: 0, // Không hiển thị số thập phân
+  symbol: '',
+  decimalDigits: 0,
 );
 
-// Formatter tùy chỉnh để tự động thêm dấu phân cách hàng nghìn
 class CurrencyInputFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
@@ -37,17 +29,14 @@ class CurrencyInputFormatter extends TextInputFormatter {
       return newValue.copyWith(text: '');
     }
 
-    // Lấy giá trị số nguyên từ chuỗi (loại bỏ tất cả ký tự không phải số)
     String cleanText = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (cleanText.isEmpty) {
       return newValue.copyWith(text: '');
     }
 
-    // Chuyển đổi thành số và định dạng lại
     final double value = double.parse(cleanText);
     String formattedText = currencyFormatter.format(value).trim();
 
-    // Điều chỉnh vị trí con trỏ
     return TextEditingValue(
       text: formattedText,
       selection: TextSelection.collapsed(offset: formattedText.length),
@@ -55,9 +44,7 @@ class CurrencyInputFormatter extends TextInputFormatter {
   }
 }
 
-// Trang cho phép người dùng thêm bài viết mới (Đăng tin cho thuê)
 class AddPostPage extends StatefulWidget {
-  // 1. THÊM THAM SỐ BẮT BUỘC ĐỂ TRUYỀN HÀM CALLBACK TỪ HOMEPAGE
   final PostSuccessCallback onPostSuccess;
 
   const AddPostPage({super.key, required this.onPostSuccess});
@@ -67,7 +54,6 @@ class AddPostPage extends StatefulWidget {
 }
 
 class _AddPostPageState extends State<AddPostPage> {
-  // Bộ điều khiển cho các trường nhập liệu
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _rentPriceController = TextEditingController();
@@ -77,16 +63,15 @@ class _AddPostPageState extends State<AddPostPage> {
   final _garbagePriceController = TextEditingController();
   final _wifiPriceController = TextEditingController();
 
-  // Biến đã cập nhật: Thay thế File? bằng List<File>
   List<File> _selectedImages = [];
 
   final _formKey = GlobalKey<FormState>();
-  bool _isLoading = false; // Trạng thái tải khi đang đăng bài
+  bool _isLoading = false;
 
-  // Trạng thái cho các dịch vụ có thể Miễn phí ('priced' hoặc 'free')
   String _parkingStatus = 'priced';
   String _garbageStatus = 'priced';
   String _wifiStatus = 'priced';
+  File? _image360; // ✅ Biến lưu ảnh 360
 
   @override
   void dispose() {
@@ -100,22 +85,50 @@ class _AddPostPageState extends State<AddPostPage> {
     _wifiPriceController.dispose();
     super.dispose();
   }
+  Future<void> _pick360Image() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+    );
+    if (picked != null) {
+      setState(() {
+        _image360 = File(picked.path);
+      });
+    }
+  }
 
-  // Hàm chọn NHIỀU ảnh từ thư viện
+  Future<String?> _upload360Image(File imageFile) async {
+    final url = Uri.parse(
+      'https://api.cloudinary.com/v1_1/$CLOUDINARY_CLOUD_NAME/image/upload',
+    );
+    try {
+      final request = http.MultipartRequest('POST', url)
+        ..fields['upload_preset'] = CLOUDINARY_UPLOAD_PRESET
+        ..files.add(await http.MultipartFile.fromPath('file', imageFile.path));
+      final response = await request.send();
+      if (response.statusCode == 200) {
+        final responseData = await response.stream.toBytes();
+        final jsonMap = json.decode(utf8.decode(responseData));
+        return jsonMap['secure_url'];
+      }
+    } catch (e) {
+      print('Upload 360 error: $e');
+    }
+    return null;
+  }
+
   Future<void> _pickImages() async {
     final picker = ImagePicker();
-    // Sử dụng pickMultiImage để chọn nhiều tệp
     final pickedFiles = await picker.pickMultiImage(imageQuality: 70);
 
     if (pickedFiles.isNotEmpty) {
       setState(() {
-        // Chuyển danh sách XFile sang danh sách File
         _selectedImages = pickedFiles.map((xfile) => File(xfile.path)).toList();
       });
     }
   }
 
-  // Hàm tải một danh sách ảnh lên Cloudinary và trả về List<String> URL
   Future<List<String>?> _uploadImages(List<File> imageFiles) async {
     if (CLOUDINARY_CLOUD_NAME == 'YOUR_CLOUDINARY_CLOUD_NAME') {
       _showSnackBar('Lỗi: Vui lòng thay YOUR_CLOUDINARY_CLOUD_NAME bằng Cloud Name của bạn.', success: false);
@@ -125,7 +138,6 @@ class _AddPostPageState extends State<AddPostPage> {
     final url = Uri.parse('https://api.cloudinary.com/v1_1/$CLOUDINARY_CLOUD_NAME/image/upload');
     List<String> uploadedUrls = [];
 
-    // Lặp qua từng tệp ảnh để tải lên
     for (final imageFile in imageFiles) {
       try {
         final request = http.MultipartRequest('POST', url)
@@ -147,7 +159,7 @@ class _AddPostPageState extends State<AddPostPage> {
           final errorBody = await response.stream.bytesToString();
           print('Lỗi tải ảnh lên Cloudinary: ${response.statusCode}, Body: $errorBody');
           _showSnackBar('Lỗi tải ảnh lên: ${response.statusCode}. Tạm dừng.', success: false);
-          return null; // Dừng toàn bộ quá trình tải nếu có lỗi
+          return null;
         }
       } catch (e) {
         print('Lỗi HTTP khi tải ảnh: $e');
@@ -159,36 +171,27 @@ class _AddPostPageState extends State<AddPostPage> {
     return uploadedUrls;
   }
 
-  // HÀM CẬP NHẬT: Lấy giá trị số từ TextEditingController đã được định dạng
-  // Loại bỏ dấu phân cách hàng nghìn (dấu phẩy) trước khi parse sang double
   double _getNumericValue(TextEditingController controller) {
     String text = controller.text.trim();
-    // Loại bỏ tất cả dấu phẩy (dấu phân cách hàng nghìn) và dấu chấm (dấu phân cách thập phân)
-    // Giữ lại ký tự số
     String cleanText = text.replaceAll(RegExp(r'[^0-9]'), '');
     return double.tryParse(cleanText) ?? 0.0;
   }
 
-  // Hàm hỗ trợ lấy giá trị tiền (0 nếu miễn phí, hoặc giá trị nhập vào)
   double _getPriceValue(String status, TextEditingController controller) {
     if (status == 'free') return 0.0;
-    return _getNumericValue(controller); // Sử dụng hàm mới để lấy giá trị số
+    return _getNumericValue(controller);
   }
 
-  // Hàm để lưu bài viết vào Firestore
   Future<void> _savePost() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-
-    // Bắt buộc phải chọn ảnh (tối thiểu 1 ảnh)
     if (_selectedImages.isEmpty) {
       _showSnackBar('Vui lòng chọn ít nhất một hình ảnh cho bài viết (*).', success: false);
       return;
     }
-
     setState(() {
-      _isLoading = true; // Bắt đầu tải
+      _isLoading = true;
     });
 
     final user = FirebaseAuth.instance.currentUser;
@@ -200,40 +203,38 @@ class _AddPostPageState extends State<AddPostPage> {
       return;
     }
 
-    // BẮT ĐẦU TẢI NHIỀU ẢNH LÊN CLOUDINARY
     final imageUrls = await _uploadImages(_selectedImages);
-
     if (imageUrls == null) {
-      // Dừng nếu tải ảnh thất bại (Hàm _uploadImages đã hiển thị Snackbar lỗi)
       setState(() {
         _isLoading = false;
       });
       return;
     }
 
+    String? image360Url;
+    if (_image360 != null) {
+      image360Url = await _upload360Image(_image360!);
+    }
+
     try {
-      // Lấy các giá trị cuối cùng cho dịch vụ (Sử dụng hàm _getNumericValue cho các trường giá cố định)
       final rentPrice = _getNumericValue(_rentPriceController);
       final electricityPrice = _getNumericValue(_electricityPriceController);
       final waterPrice = _getNumericValue(_waterPriceController);
 
-      // Dịch vụ có thể miễn phí (Sử dụng hàm _getPriceValue)
       final parkingPrice = _getPriceValue(_parkingStatus, _parkingPriceController);
       final garbagePrice = _getPriceValue(_garbageStatus, _garbagePriceController);
       final wifiPrice = _getPriceValue(_wifiStatus, _wifiPriceController);
 
-      // Thực hiện thêm bài viết vào bộ sưu tập 'posts'
       await FirebaseFirestore.instance.collection('posts').add({
         'title': _titleController.text.trim(),
         'description': _descriptionController.text.trim(),
-        'imageUrls': imageUrls, // SỬ DỤNG DANH SÁCH URL MỚI
+        'imageUrls': imageUrls,
+        'image360Url': image360Url, // 👈 THÊM DÒNG NÀY
 
-        // Chi tiết giá cả
         'rentPrice': rentPrice,
         'electricityPrice': electricityPrice,
         'waterPrice': waterPrice,
 
-        // Dịch vụ có thể miễn phí
         'parkingStatus': _parkingStatus,
         'parkingPrice': parkingPrice,
         'garbageStatus': _garbageStatus,
@@ -241,16 +242,14 @@ class _AddPostPageState extends State<AddPostPage> {
         'wifiStatus': _wifiStatus,
         'wifiPrice': wifiPrice,
 
-        'authorId': user.uid, // ID người dùng hiện tại
-        'timestamp': FieldValue.serverTimestamp(), // Dấu thời gian
+        'isRented': false,
+        'authorId': user.uid,
+        'timestamp': FieldValue.serverTimestamp(),
       });
 
       _showSnackBar('Đăng tin thành công!', success: true);
       await Future.delayed(const Duration(seconds: 1));
-
       if (mounted) {
-        // 2. FIX LỖI: Gọi callback để thông báo cho HomePage chuyển tab,
-        // thay vì sử dụng Navigator.pop() có thể gây màn hình đen.
         widget.onPostSuccess();
       }
     } catch (e) {
@@ -259,31 +258,28 @@ class _AddPostPageState extends State<AddPostPage> {
     } finally {
       if (mounted) {
         setState(() {
-          _isLoading = false; // Kết thúc tải
+          _isLoading = false;
         });
       }
     }
   }
 
-  // Hàm hiển thị Snackbar
   void _showSnackBar(String message, {bool success = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
         backgroundColor: success ? Colors.green : Colors.red,
-        duration: const Duration(seconds: 3), // Tăng thời gian hiển thị lỗi
+        duration: const Duration(seconds: 3),
       ),
     );
   }
 
-  // Widget riêng để tạo trường nhập liệu cho các dịch vụ (Giữ xe, Rác, Wifi)
   Widget _buildFeeInput({
     required String label,
     required String status,
     required Function(String?) onStatusChanged,
     required TextEditingController priceController,
   }) {
-    // Sử dụng Formatter mới cho trường nhập giá tiền
     final isPriced = status == 'priced';
 
     return Column(
@@ -296,7 +292,6 @@ class _AddPostPageState extends State<AddPostPage> {
         const SizedBox(height: 8),
         Row(
           children: [
-            // Dropdown để chọn trạng thái (Giá hoặc Miễn phí)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
@@ -322,15 +317,13 @@ class _AddPostPageState extends State<AddPostPage> {
             ),
             const SizedBox(width: 10),
 
-            // Trường nhập giá tiền (chỉ hiển thị nếu trạng thái là 'priced')
             Expanded(
               child: isPriced
                   ? TextFormField(
                 controller: priceController,
                 keyboardType: TextInputType.number,
-                // CẬP NHẬT: SỬ DỤNG CURRENCY INPUT FORMATTER
                 inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly, // Chỉ cho phép nhập số
+                  FilteringTextInputFormatter.digitsOnly,
                   CurrencyInputFormatter(),
                 ],
                 decoration: InputDecoration(
@@ -343,7 +336,6 @@ class _AddPostPageState extends State<AddPostPage> {
                 ),
                 validator: (value) {
                   if (isPriced) {
-                    // Loại bỏ dấu phân cách để kiểm tra giá trị số
                     String cleanValue = value?.replaceAll(RegExp(r'[^0-9]'), '') ?? '';
                     if (cleanValue.isEmpty) {
                       return 'Vui lòng nhập giá tiền';
@@ -382,12 +374,10 @@ class _AddPostPageState extends State<AddPostPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              // PHẦN THÔNG TIN CƠ BẢN
               const Text('Thông tin cơ bản', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.indigo)),
               const Divider(color: Colors.indigo, thickness: 1.5),
               const SizedBox(height: 10),
 
-              // 1. Tiêu đề
               TextFormField(
                 controller: _titleController,
                 decoration: InputDecoration(
@@ -400,11 +390,12 @@ class _AddPostPageState extends State<AddPostPage> {
               ),
               const SizedBox(height: 20),
 
-              // 2. Chọn Ảnh
               _buildImagePicker(),
               const SizedBox(height: 20),
 
-              // 3. Mô tả
+              _build360ImagePicker(), // 2️⃣ THÊM UI CHỌN ẢNH 360
+              const SizedBox(height: 20),
+
               TextFormField(
                 controller: _descriptionController,
                 decoration: InputDecoration(
@@ -420,12 +411,10 @@ class _AddPostPageState extends State<AddPostPage> {
               ),
               const SizedBox(height: 30),
 
-              // PHẦN GIÁ CẢ & DỊCH VỤ
               const Text('Giá Thuê & Tiện ích', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.indigo)),
               const Divider(color: Colors.indigo, thickness: 1.5),
               const SizedBox(height: 10),
 
-              // 4. Tiền nhà (Giá thuê) - CẬP NHẬT FORMATTER
               TextFormField(
                 controller: _rentPriceController,
                 keyboardType: TextInputType.number,
@@ -449,7 +438,6 @@ class _AddPostPageState extends State<AddPostPage> {
               ),
               const SizedBox(height: 20),
 
-              // 5. Tiền điện - CẬP NHẬT FORMATTER
               TextFormField(
                 controller: _electricityPriceController,
                 keyboardType: TextInputType.number,
@@ -474,7 +462,6 @@ class _AddPostPageState extends State<AddPostPage> {
               ),
               const SizedBox(height: 20),
 
-              // 6. Tiền nước - CẬP NHẬT FORMATTER
               TextFormField(
                 controller: _waterPriceController,
                 keyboardType: TextInputType.number,
@@ -499,7 +486,6 @@ class _AddPostPageState extends State<AddPostPage> {
               ),
               const SizedBox(height: 30),
 
-              // 7. Tiền Giữ xe (Đã được cập nhật bên trong _buildFeeInput)
               _buildFeeInput(
                 label: '7. Tiền Giữ xe',
                 status: _parkingStatus,
@@ -511,7 +497,6 @@ class _AddPostPageState extends State<AddPostPage> {
                 priceController: _parkingPriceController,
               ),
 
-              // 8. Tiền Rác (Đã được cập nhật bên trong _buildFeeInput)
               _buildFeeInput(
                 label: '8. Tiền Rác',
                 status: _garbageStatus,
@@ -523,7 +508,6 @@ class _AddPostPageState extends State<AddPostPage> {
                 priceController: _garbagePriceController,
               ),
 
-              // 9. Tiền WiFi (Đã được cập nhật bên trong _buildFeeInput)
               _buildFeeInput(
                 label: '9. Tiền WiFi',
                 status: _wifiStatus,
@@ -537,7 +521,6 @@ class _AddPostPageState extends State<AddPostPage> {
 
               const SizedBox(height: 20),
 
-              // Nút Đăng Bài
               ElevatedButton(
                 onPressed: _isLoading ? null : _savePost,
                 style: ElevatedButton.styleFrom(
@@ -578,7 +561,6 @@ class _AddPostPageState extends State<AddPostPage> {
     );
   }
 
-  // Widget đã cập nhật: Chọn và hiển thị NHIỀU ảnh
   Widget _buildImagePicker() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -598,7 +580,6 @@ class _AddPostPageState extends State<AddPostPage> {
         ),
         const SizedBox(height: 8),
 
-        // Nút chọn ảnh mới (sử dụng _pickImages)
         ElevatedButton.icon(
           onPressed: _pickImages,
           icon: const Icon(Icons.photo_library),
@@ -613,7 +594,6 @@ class _AddPostPageState extends State<AddPostPage> {
         ),
         const SizedBox(height: 10),
 
-        // Hiển thị danh sách ảnh đã chọn dưới dạng cuộn ngang
         if (_selectedImages.isNotEmpty)
           SizedBox(
             height: 120,
@@ -635,7 +615,6 @@ class _AddPostPageState extends State<AddPostPage> {
                           height: 120,
                         ),
                       ),
-                      // Nút xóa ảnh
                       Positioned(
                         top: 0,
                         right: 0,
@@ -677,6 +656,71 @@ class _AddPostPageState extends State<AddPostPage> {
               style: TextStyle(color: Colors.grey.shade600),
             ),
           ),
+      ],
+    );
+  }
+
+  Widget _build360ImagePicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Ảnh 360° (Toàn cảnh phòng)',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        GestureDetector(
+          onTap: _pick360Image,
+          child: Container(
+            height: 180,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.blueGrey),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: _image360 == null
+                ? const Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.threesixty, size: 50, color: Colors.indigo),
+                SizedBox(height: 8),
+                Text('Chọn ảnh 360°'),
+              ],
+            )
+                : Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.file(
+                    _image360!,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: 180,
+                  ),
+                ),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _image360 = null;
+                      });
+                    },
+                    child: const CircleAvatar(
+                      radius: 14,
+                      backgroundColor: Colors.red,
+                      child: Icon(Icons.close, size: 16, color: Colors.white),
+                    ),
+                  ),
+                )
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

@@ -1,13 +1,14 @@
+import 'package:firebase_auth/firebase_auth.dart'; // Thêm import này
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart'; // Import cần thiết
-import 'add_post_page.dart'; // Import AddPostPage
+import 'add_post_page.dart'; 
 import 'profile_page.dart';
-import '../model/post_model.dart'; // Import PostModel
-import 'post_detail_page.dart'; // Import trang chi tiết
-import 'package:intl/intl.dart'; // Để định dạng tiền tệ
+import '../model/post_model.dart'; 
+import 'post_detail_page.dart'; 
+import 'package:intl/intl.dart'; 
+import 'contract_list_page.dart';
+import '../chat/chat_list_page.dart';
 
-// Lớp HomePage mới này sẽ là Dashboard chính
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -17,78 +18,59 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
+  // Email tài khoản chủ duy nhất
+  final String adminEmail = 'hutech2025@gmail.com';
 
-  // Hàm Callback được truyền vào AddPostPage
-  // Chức năng: Chuyển về tab Trang chính (index 0) sau khi đăng bài thành công
   void _onPostSuccess() {
     setState(() {
-      _selectedIndex = 0; // Chuyển về trang Home (index 0)
-    });
-  }
-
-  // FIX LỖI: Định nghĩa _pages bằng late final và truyền onPostSuccess vào AddPostPage
-  // Điều này đảm bảo _onPostSuccess đã được khởi tạo trước khi được sử dụng.
-  late final List<Widget> _pages = [
-    const HomeContent(), // Trang chủ thực sự (index 0)
-    AddPostPage(onPostSuccess: _onPostSuccess), // Đăng bài (index 1) - ĐÃ TRUYỀN CALLBACK
-    const ProfilePage(), // Hồ sơ (index 2)
-  ];
-
-  void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
+      _selectedIndex = 0; 
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    // Lấy thông tin user hiện tại
+    final user = FirebaseAuth.instance.currentUser;
+    final bool isLandlord = user?.email == adminEmail;
+
+    // Thiết lập danh sách các trang dựa trên quyền
+    // Nếu là admin: [Trang chính, Đăng bài, Hồ sơ, Hợp đồng]
+    // Nếu là khách: [Trang chính, Hồ sơ, Hợp đồng]
+    final List<Widget> pages = [
+      const HomeContent(),
+      if (isLandlord) AddPostPage(onPostSuccess: _onPostSuccess),
+      const ProfilePage(),
+      const ContractListPage(),
+      const ChatListPage(),
+    ];
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Ứng dụng Nhà Đất'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
-      ),
-      body: _pages[_selectedIndex],
+      body: pages[_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
-        selectedItemColor: Colors.green,
+        onTap: (index) => setState(() => _selectedIndex = index),
+        selectedItemColor: Colors.green.shade700,
         unselectedItemColor: Colors.grey,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: 'Trang chính',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.add_box_outlined),
-            label: 'Đăng bài',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person),
-            label: 'Hồ sơ',
-          ),
+        type: BottomNavigationBarType.fixed,
+        items: [
+          const BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: 'Trang chính'),
+          // CHỈ HIỂN THỊ NÚT ĐĂNG BÀI NẾU LÀ TÀI KHOẢN CHỦ
+          if (isLandlord)
+            const BottomNavigationBarItem(icon: Icon(Icons.add_box), label: 'Đăng bài'),
+          
+          const BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Hồ sơ'),
+          const BottomNavigationBarItem(icon: Icon(Icons.description), label: 'Hợp đồng'),
+          const BottomNavigationBarItem(icon: Icon(Icons.message), label: 'Tin nhắn'),
         ],
       ),
     );
   }
 }
 
-
-class HomeContent extends StatefulWidget {
+// --- GIỮ NGUYÊN PHẦN HomeContent PHÍA DƯỚI ---
+class HomeContent extends StatelessWidget {
   const HomeContent({super.key});
 
-  @override
-  State<HomeContent> createState() => _HomeContentState();
-}
-
-class _HomeContentState extends State<HomeContent> {
-  // Tham chiếu đến bộ sưu tập 'posts'
-  final Stream<QuerySnapshot> _postsStream = FirebaseFirestore.instance
-      .collection('posts')
-      .orderBy('timestamp', descending: true) // Sắp xếp theo thời gian mới nhất
-      .snapshots();
-
-  // Hàm định dạng tiền tệ Việt Nam (VND)
   String _formatCurrency(double amount) {
     final formatter = NumberFormat('#,##0', 'vi_VN');
     return '${formatter.format(amount)} VND';
@@ -96,128 +78,141 @@ class _HomeContentState extends State<HomeContent> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: _postsStream,
-      builder: (BuildContext context, AsyncSnapshot<QuerySnapshot> snapshot) {
-        if (snapshot.hasError) {
-          return const Center(child: Text('Đã xảy ra lỗi khi tải dữ liệu.'));
-        }
-
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (snapshot.data!.docs.isEmpty) {
-          return const Center(
-            child: Text(
-              'Chưa có bài đăng nào. Hãy đăng tin đầu tiên của bạn!',
-              style: TextStyle(color: Colors.grey, fontSize: 16),
-              textAlign: TextAlign.center,
-            ),
-          );
-        }
-
-        // Chuyển đổi dữ liệu Firestore thành danh sách PostModel
-        final List<PostModel> posts = snapshot.data!.docs
-            .map((doc) => PostModel.fromFirestore(doc))
-            .toList();
-
-        return ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: posts.length,
-          itemBuilder: (context, index) {
-            final post = posts[index];
-            return _buildPostCard(context, post); // Sử dụng PostCard
-          },
-        );
-      },
-    );
-  }
-
-  // Widget PostCard - Hiển thị ảnh và tiêu đề
-  Widget _buildPostCard(BuildContext context, PostModel post) {
-    // Lấy URL ảnh đầu tiên, hoặc chuỗi rỗng nếu danh sách trống
-    final String thumbnailUrl = post.imageUrls.isNotEmpty ? post.imageUrls[0] : '';
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      elevation: 5,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: InkWell(
-        onTap: () {
-          // Chuyển đến trang chi tiết khi bấm vào thẻ
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => PostDetailPage(post: post),
-            ),
-          );
-        },
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Hình ảnh
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-              child: Container(
-                height: 180,
-                width: double.infinity,
-                color: Colors.grey.shade300,
-                child: thumbnailUrl.isNotEmpty
-                    ? Image.network(
-                  thumbnailUrl,
-                  fit: BoxFit.cover,
-                  loadingBuilder: (context, child, loadingProgress) {
-                    if (loadingProgress == null) return child;
-                    return Center(
-                      child: CircularProgressIndicator(
-                        value: loadingProgress.expectedTotalBytes != null
-                            ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
-                            : null,
-                      ),
-                    );
-                  },
-                  errorBuilder: (context, error, stackTrace) => const Center(
-                    child: Icon(Icons.broken_image, size: 40, color: Colors.grey),
-                  ),
-                )
-                    : const Center( // Placeholder khi không có URL
-                  child: Icon(Icons.image_not_supported, size: 40, color: Colors.grey),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 15, 20, 10),
+              child: Text(
+                'Khám phá phòng tốt',
+                style: TextStyle(
+                  fontSize: 26, 
+                  fontWeight: FontWeight.bold, 
+                  color: Colors.black,
+                  letterSpacing: -0.5,
                 ),
               ),
             ),
+            Expanded(
+              child: StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance
+                    .collection('posts')
+                    .where('isRented', isEqualTo: false)
+                    .orderBy('timestamp', descending: true)
+                    .snapshots(),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) return const Center(child: Text('Lỗi tải dữ liệu'));
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                    return const Center(child: Text('Chưa có bài đăng nào.'));
+                  }
 
-            // 2. Nội dung text
+                  final List<PostModel> posts = snapshot.data!.docs
+                      .map((doc) => PostModel.fromFirestore(doc))
+                      .toList();
+
+                  return ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    itemCount: posts.length,
+                    itemBuilder: (context, index) => _buildPostCard(context, posts[index]),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPostCard(BuildContext context, PostModel post) {
+    final String thumbnailUrl = post.imageUrls.isNotEmpty ? post.imageUrls[0] : '';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.06), 
+            blurRadius: 15, 
+            offset: const Offset(0, 5)
+          )
+        ],
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => Navigator.push(
+          context, 
+          MaterialPageRoute(builder: (context) => PostDetailPage(post: post))
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                  child: thumbnailUrl.isNotEmpty 
+                    ? Image.network(thumbnailUrl, height: 210, width: double.infinity, fit: BoxFit.cover)
+                    : Container(height: 210, color: Colors.grey.shade200, child: const Icon(Icons.image)),
+                ),
+                if (post.image360Url != null && post.image360Url!.isNotEmpty)
+                  Positioned(
+                    top: 12, right: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.6), 
+                        borderRadius: BorderRadius.circular(10)
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.threesixty, color: Colors.white, size: 16),
+                          SizedBox(width: 4),
+                          Text("360°", style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             Padding(
-              padding: const EdgeInsets.all(12.0),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Tiêu đề
-                  Text(
-                    post.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          post.title, 
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold), 
+                          maxLines: 1, 
+                          overflow: TextOverflow.ellipsis
+                        )
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _formatCurrency(post.rentPrice), 
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.red.shade700)
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 5),
-                  // Giá thuê
+                  const SizedBox(height: 6),
                   Text(
-                    _formatCurrency(post.rentPrice),
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.red.shade600,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  // Mô tả tóm tắt (hoặc địa chỉ nếu có)
-                  Text(
-                    post.description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
+                    post.description, 
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 14), 
+                    maxLines: 2, 
+                    overflow: TextOverflow.ellipsis
                   ),
                 ],
               ),

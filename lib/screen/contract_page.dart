@@ -97,7 +97,7 @@ class ContractPage extends StatelessWidget {
             children: [
               const Center(
                 child: Text(
-                  'HỢP ĐỒNG THUÊ TÀI SẢN (MẪU)',
+                  'HỢP ĐỒNG THUÊ TÀI SẢN',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.black87),
                 ),

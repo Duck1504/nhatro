@@ -4,8 +4,9 @@ class PostModel {
   final String id;
   final String title;
   final String description;
-  final List<String> imageUrls; // <--- Đã thay đổi thành List<String>
+  final List<String> imageUrls;
   final String authorId;
+  final String location; // <--- THÊM location để điền vào Hợp đồng
   final double rentPrice;
   final double electricityPrice;
   final double waterPrice;
@@ -16,13 +17,14 @@ class PostModel {
   final String wifiStatus;
   final double wifiPrice;
   final Timestamp timestamp;
-
+  final String? image360Url;
   PostModel({
     required this.id,
     required this.title,
     required this.description,
-    required this.imageUrls, // <--- Đã thay đổi
+    required this.imageUrls,
     required this.authorId,
+    required this.location, // <--- BẮT BUỘC
     required this.rentPrice,
     required this.electricityPrice,
     required this.waterPrice,
@@ -33,13 +35,13 @@ class PostModel {
     required this.wifiStatus,
     required this.wifiPrice,
     required this.timestamp,
+    this.image360Url,
   });
 
   // Factory constructor để tạo PostModel từ DocumentSnapshot của Firestore
   factory PostModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
 
-    // Xử lý imageUrls: Đảm bảo nó là List<String> và không bị null
     final List<String> fetchedImageUrls = (data['imageUrls'] as List<dynamic>?)
         ?.map((item) => item.toString())
         .toList() ?? [];
@@ -48,8 +50,9 @@ class PostModel {
       id: doc.id,
       title: data['title'] ?? 'Không có tiêu đề',
       description: data['description'] ?? 'Không có mô tả',
-      imageUrls: fetchedImageUrls, // <--- Đã sửa lỗi
+      imageUrls: fetchedImageUrls,
       authorId: data['authorId'] ?? '',
+      location: data['location'] ?? 'Chưa xác định', // Giả định có trường location
       rentPrice: (data['rentPrice'] ?? 0.0).toDouble(),
       electricityPrice: (data['electricityPrice'] ?? 0.0).toDouble(),
       waterPrice: (data['waterPrice'] ?? 0.0).toDouble(),
@@ -60,6 +63,7 @@ class PostModel {
       wifiStatus: data['wifiStatus'] ?? 'priced',
       wifiPrice: (data['wifiPrice'] ?? 0.0).toDouble(),
       timestamp: data['timestamp'] ?? Timestamp.now(),
+      image360Url: data['image360Url'],
     );
   }
 }
