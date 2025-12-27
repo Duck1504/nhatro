@@ -13,6 +13,7 @@
         "firebase_core",
         "firebase_storage",
         "flutter",
+        "google_mlkit_text_recognition",
         "http",
         "image_picker",
         "intl",
@@ -54,6 +55,14 @@
         "stream_channel",
         "test_api",
         "vector_math"
+      ]
+    },
+    {
+      "name": "google_mlkit_text_recognition",
+      "version": "0.13.1",
+      "dependencies": [
+        "flutter",
+        "google_mlkit_commons"
       ]
     },
     {
@@ -344,6 +353,13 @@
         "stream_channel",
         "string_scanner",
         "term_glyph"
+      ]
+    },
+    {
+      "name": "google_mlkit_commons",
+      "version": "0.8.1",
+      "dependencies": [
+        "flutter"
       ]
     },
     {

@@ -3,7 +3,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:signature/signature.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../model/post_model.dart';
 import 'contract_pdf_generator.dart';
 
@@ -20,6 +21,7 @@ class ContractPreviewPage extends StatefulWidget {
   @override
   State<ContractPreviewPage> createState() => _ContractPreviewPageState();
 }
+  const String ADMIN_UID = '6Bjn7qI0jBfNY4O8hyfsJeOV61K2';
 
 class _ContractPreviewPageState extends State<ContractPreviewPage> {
   late final SignatureController _controller;
@@ -108,22 +110,60 @@ class _ContractPreviewPageState extends State<ContractPreviewPage> {
       // 2. CẬP NHẬT TRẠNG THÁI BÀI ĐĂNG (Ẩn bài đăng)
       await _updatePostStatus(widget.post.id);
 
+      // 3. Trừ tiền cọc từ tài khoản người thuê và cộng vào tài khoản admin
+      final deposit = widget.tenantData['deposit'] as double? ?? 0.0;
+      final currentUser = FirebaseAuth.instance.currentUser;
+      final db = FirebaseFirestore.instance;
+
+      // Trừ tiền người thuê
+      final userProfileDoc = db.collection('artifacts')
+        .doc('default-app-id')
+        .collection('users')
+        .doc(currentUser!.uid)
+        .collection('user_profile')
+        .doc('details');
+      final userProfileSnap = await userProfileDoc.get();
+      double userBalance = 0.0;
+      if (userProfileSnap.exists && userProfileSnap.data() != null && userProfileSnap.data()!['balance'] != null) {
+        userBalance = (userProfileSnap.data()!['balance'] as num).toDouble();
+      }
+      await userProfileDoc.set({
+        'balance': userBalance - deposit,
+      }, SetOptions(merge: true));
+
+      // Cộng tiền cho admin
+      final adminProfileDoc = FirebaseFirestore.instance
+    .collection('artifacts')
+    .doc('default-app-id')
+    .collection('users')
+    .doc(ADMIN_UID)
+    .collection('user_profile')
+    .doc('details');
+
+final adminSnap = await adminProfileDoc.get();
+
+double adminBalance = 0;
+if (adminSnap.exists && adminSnap.data()?['balance'] != null) {
+  adminBalance = (adminSnap.data()!['balance'] as num).toDouble();
+}
+
+await adminProfileDoc.set({
+  'balance': adminBalance + deposit,
+}, SetOptions(merge: true));
+
       if (mounted) {
-        // 3. Xóa thông báo loading
+        // 4. Xóa thông báo loading
         ScaffoldMessenger.of(context).removeCurrentSnackBar();
 
-        // 4. HIỂN THỊ THÀNH CÔNG VÀ QUAY VỀ MÀN HÌNH TRƯỚC
+        // 5. HIỂN THỊ THÀNH CÔNG VÀ QUAY VỀ MÀN HÌNH TRƯỚC
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Thuê thành công và Hợp đồng đã được lưu.'),
+            content: Text('Thuê thành công, tiền cọc đã chuyển vào ví trung gian.'),
             backgroundColor: Colors.green,
             duration: Duration(seconds: 4),
           ),
         );
-
-        // Quay lại màn hình trước
-        //Navigator.pop(context);
-
+        
         Navigator.popUntil(context, (route) => route.isFirst);
       }
     } catch (e) {

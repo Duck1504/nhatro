@@ -15,19 +15,17 @@ class ContractPage extends StatelessWidget {
   }
 
   // Tiêu đề phần trong hợp đồng
-  Widget _buildSectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 20.0, bottom: 8.0),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: Color(0xFF1E88E5), // Màu xanh dương nổi bật
+  Widget _buildSectionTitle(String title) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 8),
+        child: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1E88E5),
+          ),
         ),
-      ),
-    );
-  }
+      );
 
   // Nội dung chi tiết hợp đồng
   Widget _buildContractDetail(String label, String value, {bool isHeader = false}) {

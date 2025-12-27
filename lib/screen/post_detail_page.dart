@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../model/post_model.dart';
 import 'package:intl/intl.dart';
 import 'package:panorama_viewer/panorama_viewer.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../model/post_model.dart';
 import '../chat/chat_page.dart';
-
 import '../contract/contract_pdf_entry_page.dart';
 
 class PostDetailPage extends StatefulWidget {
@@ -20,21 +18,19 @@ class PostDetailPage extends StatefulWidget {
 class _PostDetailPageState extends State<PostDetailPage> {
   int _currentPage = 0;
 
-  String _formatCurrency(double amount) {
-    final formatter = NumberFormat('#,##0', 'vi_VN');
-    return '${formatter.format(amount)}';
-  }
+
+  String _formatCurrency(double amount) => NumberFormat('#,##0', 'vi_VN').format(amount);
 
   // Widget hiển thị ô chi phí nhỏ (Grid Item)
   Widget _buildCostItem(IconData icon, String label, double price, String status, {String unit = ''}) {
-    bool isFree = status == 'free';
+    final isFree = status == 'free';
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.grey.shade100),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 5)],
+        boxShadow: const [BoxShadow(color: Color(0x08000000), blurRadius: 5)],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -46,9 +42,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
           Text(
             isFree ? 'Free' : '${_formatCurrency(price)}${unit.isNotEmpty ? "/$unit" : ""}',
             style: TextStyle(
-              fontSize: 14, 
-              fontWeight: FontWeight.bold, 
-              color: isFree ? Colors.green : Colors.black87
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: isFree ? Colors.green : Colors.black87,
             ),
           ),
         ],
@@ -156,7 +152,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         children: [
                           Icon(Icons.location_on, color: Colors.indigo, size: 16),
                           SizedBox(width: 4),
-                          Text("Quận Liên Chiểu, Đà Nẵng", style: TextStyle(color: Colors.grey)),
+                          Text("Quận Bình Thạnh, TP. Hồ Chí Minh", style: TextStyle(color: Colors.grey)),
                         ],
                       ),
 
@@ -322,14 +318,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
   }
 
-  Widget _buildCircleBtn(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-        child: Icon(icon, color: Colors.black87, size: 20),
-      ),
-    );
-  }
+  Widget _buildCircleBtn(IconData icon, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+          child: Icon(icon, color: Colors.black87, size: 20),
+        ),
+      );
 }

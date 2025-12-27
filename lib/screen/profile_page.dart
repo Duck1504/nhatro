@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+
 import '../model/post_model.dart';
 import 'post_detail_page.dart';
-
 import '../auth/auth_gate.dart';
 
-// Trang Hồ Sơ (Profile) - Nơi người dùng quản lý tài khoản và bài đăng của mình
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
@@ -16,30 +15,27 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  // Sử dụng FirebaseAuth.instance để lấy User, không cần biến user riêng
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   User? get user => FirebaseAuth.instance.currentUser;
 
-  // Hàm định dạng tiền tệ
+  final String canvasAppId =
+      const String.fromEnvironment('APP_ID', defaultValue: 'default-app-id');
+
   String _formatCurrency(double amount) {
     final formatter = NumberFormat('#,##0', 'vi_VN');
     return '${formatter.format(amount)} VND';
   }
 
-  // HÀM ĐĂNG XUẤT ĐÃ CẬP NHẬT: THÊM ĐIỀU HƯỚNG MẠNH MẼ
   Future<void> _signOut() async {
     try {
       await FirebaseAuth.instance.signOut();
-
-      // Xóa tất cả các màn hình khỏi stack và chuyển đến màn hình AuthGate
       if (mounted) {
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const AuthGate()),
-              (Route<dynamic> route) => false, // Xóa mọi thứ bên dưới
+          MaterialPageRoute(builder: (_) => const AuthGate()),
+          (_) => false,
         );
       }
-
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Lỗi khi đăng xuất: $e')),
@@ -47,21 +43,30 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  // Hàm xóa bài đăng khỏi Firestore
+  Stream<DocumentSnapshot> _userProfileStream() {
+    return _firestore
+        .collection('artifacts')
+        .doc(canvasAppId)
+        .collection('users')
+        .doc(user!.uid)
+        .collection('user_profile')
+        .doc('details')
+        .snapshots();
+  }
+
   Future<void> _deletePost(String postId) async {
-    // Hiển thị hộp thoại xác nhận
-    final bool? confirm = await showDialog( // Dùng bool? để xử lý null nếu hộp thoại bị đóng
+    final bool? confirm = await showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Xác nhận xóa'),
         content: const Text('Bạn có chắc chắn muốn xóa bài đăng này không?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.pop(context, false),
             child: const Text('Hủy'),
           ),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => Navigator.pop(context, true),
             child: const Text('Xóa', style: TextStyle(color: Colors.red)),
           ),
         ],
@@ -69,135 +74,163 @@ class _ProfilePageState extends State<ProfilePage> {
     );
 
     if (confirm == true) {
-      try {
-        await _firestore.collection('posts').doc(postId).delete();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đã xóa bài đăng thành công!')),
-        );
-      } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi khi xóa bài đăng: $e')),
-        );
-      }
+      await _firestore.collection('posts').doc(postId).delete();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đã xóa bài đăng')),
+      );
     }
   }
 
-  // Widget hiển thị bài đăng của người dùng (ĐÃ SỬA LỖI IMAGE URL)
-  Widget _buildUserPostCard(BuildContext context, PostModel post) {
-    // FIX: Lấy URL ảnh đầu tiên, hoặc chuỗi rỗng nếu danh sách trống
-    final String thumbnailUrl = post.imageUrls.isNotEmpty ? post.imageUrls[0] : '';
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(8),
-        leading: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: 80,
-            height: 80,
-            color: Colors.grey.shade200, // Thêm màu nền cho placeholder
-            child: thumbnailUrl.isNotEmpty
-                ? Image.network(
-              thumbnailUrl, // SỬ DỤNG URL ĐÃ SỬA
-              width: 80,
-              height: 80,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image, size: 40, color: Colors.grey),
-            )
-                : const Icon(Icons.image, size: 40, color: Colors.grey), // Placeholder khi không có ảnh
-          ),
-        ),
-        title: Text(
-          post.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Text(
-              _formatCurrency(post.rentPrice),
-              style: TextStyle(color: Colors.red.shade600, fontWeight: FontWeight.bold),
-            ),
-            Text(
-              'Đăng: ${DateFormat('dd/MM/yyyy').format(post.timestamp.toDate())}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Nút Sửa (Placeholder)
-            IconButton(
-              icon: const Icon(Icons.edit, color: Colors.blue),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Chức năng Sửa đang được phát triển.')),
-                );
-              },
-            ),
-            // Nút Xóa
-            IconButton(
-              icon: const Icon(Icons.delete, color: Colors.red),
-              onPressed: () => _deletePost(post.id),
-            ),
-          ],
-        ),
-        onTap: () {
-          // Mở trang chi tiết khi bấm vào bài đăng
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => PostDetailPage(post: post),
-            ),
+  Widget _buildUserInfo() {
+    return StreamBuilder<DocumentSnapshot>(
+      stream: _userProfileStream(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator()),
           );
-        },
-      ),
+        }
+
+        if (!snapshot.hasData || !snapshot.data!.exists) {
+          return const Padding(
+            padding: EdgeInsets.all(20),
+            child: Text('Chưa có thông tin sinh viên'),
+          );
+        }
+
+        final data = snapshot.data!.data() as Map<String, dynamic>;
+
+        final displayName = data['displayName'] ?? '---';
+        final dob = data['dateOfBirth'] ?? '---';
+        final studentId = data['studentId'] ?? '---';
+        final schoolYear = data['schoolYear'] ?? '---';
+        final email = user?.email ?? '---';
+        final double balance = (data['balance'] != null)
+            ? (data['balance'] is int
+                ? (data['balance'] as int).toDouble()
+                : (data['balance'] as num).toDouble())
+            : 0.0;
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Thông tin sinh viên',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.indigo,
+                ),
+              ),
+              const Divider(),
+
+              _buildInfoRow(Icons.person, 'Họ tên', displayName),
+              _buildInfoRow(Icons.badge, 'MSSV', studentId),
+              _buildInfoRow(Icons.cake, 'Ngày sinh', dob),
+              _buildInfoRow(Icons.school, 'Niên khóa', schoolYear),
+              _buildInfoRow(Icons.email, 'Email', email),
+
+              const SizedBox(height: 16),
+              // Số dư ví
+              Row(
+                children: [
+                  Icon(Icons.account_balance_wallet, color: Colors.green.shade700),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'Số dư ví:',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _formatCurrency(balance),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, color: Colors.green),
+                  ),
+                  const Spacer(),
+                  ElevatedButton(
+                    onPressed: () => _showDepositDialog(balance),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green.shade700,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(10, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    child: const Text('Nạp tiền'),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 20),
+
+              ElevatedButton.icon(
+                onPressed: _signOut,
+                icon: const Icon(Icons.logout),
+                label: const Text('ĐĂNG XUẤT'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red.shade700,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 50),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
-  // Widget hiển thị thông tin cá nhân (Họ tên, Email, SĐT)
-  Widget _buildUserInfo() {
-    // Lấy thông tin từ FirebaseAuth (hoặc từ Firestore nếu bạn đã lưu)
-    String displayName = user?.displayName ?? 'Người dùng Nhà Đất (Placeholder)';
-    String email = user?.email ?? 'Không có email';
-    String phoneNumber = user?.phoneNumber ?? '090xxxxxxx (Placeholder)';
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Thông tin tài khoản',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.indigo),
+  void _showDepositDialog(double currentBalance) {
+    final _depositController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Nạp tiền vào ví'),
+        content: TextField(
+          controller: _depositController,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Số tiền muốn nạp',
+            prefixIcon: Icon(Icons.attach_money),
           ),
-          const Divider(),
-          _buildInfoRow(Icons.person, 'Họ tên', displayName),
-          _buildInfoRow(Icons.email, 'Email', email),
-          _buildInfoRow(Icons.phone, 'Số điện thoại', phoneNumber),
-          _buildInfoRow(Icons.verified_user, 'UID', user?.uid ?? 'Không xác định'),
-
-          const SizedBox(height: 20),
-
-          // Nút Đăng Xuất
-          ElevatedButton.icon(
-            onPressed: _signOut,
-            icon: const Icon(Icons.logout),
-            label: const Text('ĐĂNG XUẤT'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade700,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(double.infinity, 50),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Hủy'),
           ),
-          const SizedBox(height: 10),
+          ElevatedButton(
+            onPressed: () async {
+              final amount = double.tryParse(_depositController.text) ?? 0;
+              if (amount <= 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Vui lòng nhập số tiền hợp lệ!')),
+                );
+                return;
+              }
+              // Cập nhật số dư ví trên Firestore
+              final userDoc = _firestore
+                  .collection('artifacts')
+                  .doc(canvasAppId)
+                  .collection('users')
+                  .doc(user!.uid)
+                  .collection('user_profile')
+                  .doc('details');
+              await userDoc.set({
+                'balance': currentBalance + amount,
+              }, SetOptions(merge: true));
+              if (mounted) Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Nạp thành công: ${_formatCurrency(amount)}')),
+              );
+            },
+            child: const Text('Xác nhận'),
+          ),
         ],
       ),
     );
@@ -205,20 +238,59 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: Colors.grey.shade700, size: 20),
+          Icon(icon, size: 20, color: Colors.grey.shade700),
           const SizedBox(width: 10),
           SizedBox(
             width: 90,
-            child: Text('$label:', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
+            child: Text(
+              '$label:',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade700,
+              ),
+            ),
           ),
           Expanded(
-            child: Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              value,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildUserPostCard(BuildContext context, PostModel post) {
+    final thumbnailUrl =
+        post.imageUrls.isNotEmpty ? post.imageUrls.first : '';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        leading: thumbnailUrl.isNotEmpty
+            ? Image.network(thumbnailUrl, width: 80, fit: BoxFit.cover)
+            : const Icon(Icons.image, size: 40),
+        title: Text(post.title),
+        subtitle: Text(
+          _formatCurrency(post.rentPrice),
+          style: TextStyle(color: Colors.red.shade600),
+        ),
+        trailing: IconButton(
+          icon: const Icon(Icons.delete, color: Colors.red),
+          onPressed: () => _deletePost(post.id),
+        ),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => PostDetailPage(post: post),
+            ),
+          );
+        },
       ),
     );
   }
@@ -226,12 +298,10 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     if (user == null) {
-      // Xử lý trường hợp chưa đăng nhập
-      return const Center(child: Text('Vui lòng đăng nhập để xem Hồ sơ.'));
+      return const Center(child: Text('Vui lòng đăng nhập'));
     }
 
-    // Stream chỉ lấy các bài đăng mà người dùng hiện tại đã đăng
-    final Stream<QuerySnapshot> userPostsStream = _firestore
+    final userPostsStream = _firestore
         .collection('posts')
         .where('authorId', isEqualTo: user!.uid)
         .orderBy('timestamp', descending: true)
@@ -242,50 +312,45 @@ class _ProfilePageState extends State<ProfilePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Phần Thông tin Cá nhân và Nút Đăng xuất
             _buildUserInfo(),
 
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 20, 16, 10),
               child: Text(
                 'Bài đăng của tôi',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.indigo),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.indigo,
+                ),
               ),
             ),
-            const Divider(indent: 16, endIndent: 16),
+            const Divider(),
 
-            // 2. Danh sách Bài đăng đã tạo
             StreamBuilder<QuerySnapshot>(
               stream: userPostsStream,
               builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return const Center(child: Text('Lỗi tải bài đăng.'));
-                }
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                if (snapshot.data!.docs.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.all(20.0),
-                    child: Center(
-                      child: Text('Bạn chưa đăng bài viết nào.', style: TextStyle(color: Colors.grey)),
-                    ),
-                  );
-                }
 
-                final List<PostModel> posts = snapshot.data!.docs
+                final posts = snapshot.data!.docs
                     .map((doc) => PostModel.fromFirestore(doc))
                     .toList();
+
+                if (posts.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text('Bạn chưa đăng bài nào'),
+                  );
+                }
 
                 return ListView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: posts.length,
-                  itemBuilder: (context, index) {
-                    final post = posts[index];
-                    return _buildUserPostCard(context, post);
-                  },
+                  itemBuilder: (context, index) =>
+                      _buildUserPostCard(context, posts[index]),
                 );
               },
             ),

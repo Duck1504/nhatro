@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import '../model/post_model.dart';
 import 'contract_preview_page.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ContractDataEntryPage extends StatefulWidget {
   final PostModel post;
@@ -38,7 +40,7 @@ class _ContractDataEntryPageState extends State<ContractDataEntryPage> {
     super.initState();
     // Tiền cọc mặc định bằng giá thuê (1 tháng)
     _depositController.text = widget.post.rentPrice.round().toString();
-
+    _autoFillFromStudentCard();
     // Thêm listener để tính toán lại phí giữ xe khi số lượng xe thay đổi
     _numVehiclesController.addListener(() {
       setState(() {
@@ -62,6 +64,33 @@ class _ContractDataEntryPageState extends State<ContractDataEntryPage> {
     _numVehiclesController.dispose();
     super.dispose();
   }
+  Future<void> _autoFillFromStudentCard() async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return;
+
+  final doc = await FirebaseFirestore.instance
+      .collection('artifacts')
+      .doc('default-app-id') // ⚠️ đúng appId bạn dùng lúc lưu
+      .collection('users')
+      .doc(user.uid)
+      .collection('user_profile')
+      .doc('details')
+      .get();
+
+  if (!doc.exists) {
+    debugPrint('❌ Không tìm thấy dữ liệu sinh viên');
+    return;
+  }
+
+  final data = doc.data()!;
+  debugPrint('✅ DATA OCR: $data');
+
+  setState(() {
+    _tenantNameController.text = data['displayName'] ?? '';
+    _tenantDobController.text = data['dateOfBirth'] ?? '';
+  });
+}
+
 
   Future<void> _selectDate(BuildContext context, TextEditingController controller) async {
     final DateTime? picked = await showDatePicker(

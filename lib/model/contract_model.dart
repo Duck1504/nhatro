@@ -1,72 +1,115 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+
 class ContractModel {
   final String id;
+
+  // Thông tin cơ bản
   final String tenantName;
   final String location;
   final double rentPrice;
+  final double deposit;
   final DateTime signedDate;
   final String pdfPath;
 
-  // CÁC TRƯỜNG MỚI ĐÃ THÊM:
+  // Thông tin định danh
   final String? tenantId;
   final String? landlordId;
+
+  // Nội dung PDF (base64)
   final String pdfContentBase64;
-  
-  // TRƯỜNG TRẠNG THÁI MỚI: 
-  // 'active' (đang hiệu lực), 'pending_cancellation' (chờ chủ nhà duyệt), 'cancelled' (đã hủy)
-  final String status; 
+
+  /// Trạng thái hợp đồng:
+  /// active | pending_cancellation | cancelled
+  final String status;
+
+  /// Yêu cầu hủy hợp đồng (quan trọng cho xử lý vi phạm)
+  /// null nếu chưa có yêu cầu
+  ///
+  /// Cấu trúc:
+  /// {
+  ///   status: requested | approved | rejected | confirmed_violation
+  ///   reason: String
+  ///   ownerResponse: String?
+  ///   requestedAt: Timestamp
+  ///   resolvedAt: Timestamp?
+  /// }
+  final Map<String, dynamic>? cancelRequest;
 
   ContractModel({
     required this.id,
     required this.tenantName,
     required this.location,
     required this.rentPrice,
+    required this.deposit,
     required this.signedDate,
     required this.pdfPath,
     this.tenantId,
     this.landlordId,
     required this.pdfContentBase64,
-    required this.status, // Thêm vào constructor
+    required this.status,
+    this.cancelRequest,
   });
 
-  // Chuyển từ DocumentSnapshot của Firestore sang ContractModel
+  // ===================== FROM FIRESTORE =====================
   factory ContractModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
+
     return ContractModel(
       id: doc.id,
       tenantName: data['tenantName'] ?? 'Không rõ',
       location: data['location'] ?? 'Không rõ',
       rentPrice: (data['rentPrice'] ?? 0).toDouble(),
+      deposit: (data['deposit'] ?? 0).toDouble(),
       signedDate: (data['signedDate'] as Timestamp).toDate(),
       pdfPath: data['pdfPath'] ?? '',
 
-      // ĐỌC CÁC TRƯỜNG MỚI:
       tenantId: data['tenantId'],
       landlordId: data['landlordId'],
+
       pdfContentBase64: data['pdfContentBase64'] ?? '',
-      
-      // Đọc trạng thái, mặc định là 'active' nếu trên server chưa có
-      status: data['status'] ?? 'active', 
+
+      // Mặc định là active nếu server chưa có
+      status: data['status'] ?? 'active',
+
+      // Yêu cầu hủy (có thể null)
+      cancelRequest: data['cancelRequest'],
     );
   }
 
-  // Chuyển ContractModel sang Map để lưu vào Firestore
+  // ===================== TO FIRESTORE =====================
   Map<String, dynamic> toMap() {
-    return {
+    final map = {
       'tenantName': tenantName,
       'location': location,
       'rentPrice': rentPrice,
+      'deposit': deposit,
       'signedDate': Timestamp.fromDate(signedDate),
       'pdfPath': pdfPath,
 
-      // LƯU CÁC TRƯỜNG MỚI:
       'tenantId': tenantId,
       'landlordId': landlordId,
+
       'pdfContentBase64': pdfContentBase64,
-      'status': status, // Lưu trạng thái
+      'status': status,
 
       'createdAt': FieldValue.serverTimestamp(),
     };
+
+    // Chỉ lưu cancelRequest nếu có
+    if (cancelRequest != null) {
+      map['cancelRequest'] = cancelRequest;
+    }
+
+    return map;
+  }
+}
+extension ContractModelExt on ContractModel {
+  String? get rejectReason {
+    return cancelRequest?['ownerResponse'];
+  }
+
+  String? get cancelReason {
+    return cancelRequest?['reason'];
   }
 }

@@ -64,12 +64,16 @@ class ContractPdfGenerator {
 
     final today = DateTime.now();
 
+    // Lấy deposit từ tenantData (mặc định 0 nếu không có)
+    final double deposit = (tenantData['deposit'] ?? 0).toDouble();
+
     // Khởi tạo ContractModel với đầy đủ IDs và nội dung Base64
     final contract = ContractModel(
       id: '',
       tenantName: tenantData['name'],
       location: post.location,
       rentPrice: post.rentPrice,
+      deposit: deposit,
       signedDate: today,
       pdfPath: '',
       tenantId: userId, // ID Người thuê
@@ -230,26 +234,46 @@ class ContractPdfGenerator {
             build: (pw.Context context) {
               return pw.Column(
                   children: [
-                    _buildTextRow(ttf, " - Giá mỗi xe: ${_formatCurrency(post.parkingPrice)} VNĐ/xe/tháng.", 10, paddingLeft: 30),
-                    _buildTextRow(ttf, " - Tổng phí giữ xe hàng tháng: ${_formatCurrency(parkingCostTotal)} VNĐ.", 10, paddingLeft: 30),
+                    pw.Align(
+      alignment: pw.Alignment.centerRight,
+      child: pw.Container(
+        width: PdfPageFormat.a4.availableWidth * 0.9, // kiểm soát độ rộng
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            _buildTextRow(ttf, " - Giá mỗi xe: ${_formatCurrency(post.parkingPrice)} VNĐ/xe/tháng.", 10),
+            _buildTextRow(ttf, " - Tổng phí giữ xe hàng tháng: ${_formatCurrency(parkingCostTotal)} VNĐ.", 10),
 
-                    pw.SizedBox(height: 5),
-                    pw.Text("Tổng phí dịch vụ cố định hàng tháng (tạm tính): ${_formatCurrency(totalFixedServiceFee)} VNĐ.",
-                        style: pw.TextStyle(font: ttf, fontSize: 10, fontWeight: pw.FontWeight.bold)
-                    ),
+            pw.SizedBox(height: 5),
+            pw.Text(
+              "Tổng phí dịch vụ cố định hàng tháng (tạm tính): ${_formatCurrency(totalFixedServiceFee)} VNĐ.",
+              style: pw.TextStyle(font: ttf, fontSize: 10, fontWeight: pw.FontWeight.bold),
+            ),
 
-                    pw.SizedBox(height: 10),
-                    _buildTextRow(ttf, "3. Tiền đặt cọc:", 10),
-                    _buildTextRow(ttf, "Bên B đặt cọc: ${_formatCurrency(deposit)} VNĐ. Khoản cọc này sẽ được hoàn lại khi hết hạn hợp đồng nếu không có thiệt hại.", 10, paddingLeft: 10),
+            pw.SizedBox(height: 10),
+            _buildTextRow(ttf, "3. Tiền đặt cọc:", 10),
+            _buildTextRow(
+              ttf,
+              "Bên B đặt cọc: ${_formatCurrency(deposit)} VNĐ. Khoản cọc này sẽ được hoàn lại khi hết hạn hợp đồng nếu không có thiệt hại.",
+              10,
+            ),
 
-                    _buildTextRow(ttf, "4. Hình thức thanh toán:", 10),
-                    _buildTextRow(ttf, "Thanh toán bằng tiền mặt hoặc chuyển khoản vào đầu mỗi tháng. Tiền điện nước và các chi phí phát sinh khác thanh toán vào cuối mỗi tháng.", 10, paddingLeft: 10),
+            _buildTextRow(ttf, "4. Hình thức thanh toán:", 10),
+            _buildTextRow(
+              ttf,
+              "Thanh toán bằng tiền mặt hoặc chuyển khoản vào đầu mỗi tháng. Tiền điện nước và các chi phí phát sinh khác thanh toán vào cuối mỗi tháng.",
+              10,
+            ),
 
-                    pw.SizedBox(height: 15),
-                    _buildSectionTitle(ttf, "Điều 3: Trách nhiệm chung", isUnderline: true),
-                    _buildTextRow(ttf, " - Hai bên tạo điều kiện cho nhau thực hiện hợp đồng. Bên B có trách nhiệm bảo quản tài sản thuê và tuân thủ các quy định của Bên A.", 10),
-                    _buildTextRow(ttf, " - Bên nào vi phạm điều khoản chung thì phải chịu trách nhiệm trước pháp luật.", 10),
-                    _buildTextRow(ttf, " - Hợp đồng được lập thành 02 (hai) bản có giá trị pháp lý như nhau, mỗi bên giữ 01 (một) bản.", 10),
+            pw.SizedBox(height: 15),
+            _buildSectionTitle(ttf, "Điều 3: Trách nhiệm chung", isUnderline: true),
+            _buildTextRow(ttf, " - Hai bên tạo điều kiện cho nhau thực hiện hợp đồng.", 10),
+            _buildTextRow(ttf, " - Bên nào vi phạm điều khoản chung thì phải chịu trách nhiệm trước pháp luật.", 10),
+            _buildTextRow(ttf, " - Hợp đồng được lập thành 02 bản có giá trị pháp lý như nhau.", 10),
+          ],
+        ),
+      ),
+    ),
 
                     pw.Spacer(), // Đẩy chữ ký xuống dưới cùng trang
                     pw.Row(
